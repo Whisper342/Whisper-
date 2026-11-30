@@ -1,1 +1,418 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Игра Шепот</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --tg-theme-bg-color: #17212b;
+            --tg-theme-text-color: #ffffff;
+            --tg-theme-button-color: #2ea6ff;
+            --tg-theme-button-text-color: #ffffff;
+            --tg-theme-secondary-bg-color: #232e3c;
+        }
 
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            padding: 15px;
+            box-sizing: border-box;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        .container {
+            background-color: var(--tg-theme-secondary-bg-color);
+            padding: 20px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            font-size: 22px;
+            color: var(--tg-theme-button-color);
+            margin-top: 0;
+            margin-bottom: 5px;
+        }
+
+        .info {
+            font-size: 13px;
+            opacity: 0.8;
+            margin-bottom: 15px;
+        }
+
+        /* Блок с вопросом/загадкой */
+        .question-box {
+            background-color: var(--tg-theme-bg-color);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-size: 16px;
+            line-height: 1.4;
+            border-left: 4px solid var(--tg-theme-button-color);
+            text-align: left;
+        }
+
+        .status {
+            font-size: 16px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        /* Маска загаданного слова */
+        .word-mask {
+            font-size: 26px;
+            font-family: monospace;
+            letter-spacing: 4px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            font-weight: bold;
+            min-height: 32px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: 2px solid var(--tg-theme-button-color);
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            font-size: 16px;
+            box-sizing: border-box;
+            outline: none;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        input::placeholder {
+            color: var(--tg-theme-text-color);
+            opacity: 0.5;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 10px;
+            border: none;
+            background-color: var(--tg-theme-button-color);
+            color: var(--tg-theme-button-text-color);
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            margin-bottom: 8px;
+        }
+
+        .hint-btn {
+            background-color: transparent;
+            border: 2px solid var(--tg-theme-button-color);
+            color: var(--tg-theme-button-color);
+            font-size: 14px;
+            padding: 10px;
+        }
+
+        button:active { opacity: 0.8; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        #message {
+            margin-top: 5px;
+            font-size: 14px;
+            min-height: 20px;
+            color: #ff4d4d; 
+        }
+        
+        .success { color: #4BB543 !important; }
+        .hint { color: #F5A623 !important; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Игра «Шепот»</h1>
+    <div class="info">Уровень: <span id="level">1</span> | Сложность: <span id="difficulty">Легкая</span></div>
+    
+    <!-- Здесь будет отображаться вопрос -->
+    <div class="question-box" id="questionText">Загрузка вопроса...</div>
+
+    <div class="status" id="statusText"></div>
+    
+    <div id="gameArea" style="display: none;">
+        <div class="word-mask" id="wordMask"></div>
+
+        <input type="text" id="wordInput" placeholder="Ваш ответ..." autocomplete="off" autocorrect="off" autocapitalize="off">
+        <button id="guessBtn">Ответить</button>
+        <button id="hintBtn" class="hint-btn">Открыть букву (потратит 1 попытку)</button>
+    </div>
+    
+    <div id="message"></div>
+</div>
+
+<script>
+    let tg = window.Telegram.WebApp;
+    tg.expand();
+    tg.ready();
+
+    // ТЕПЕРЬ БАЗА СЛОВ СОСТОИТ ИЗ ВОПРОСОВ И ОТВЕТОВ
+    // Вы можете легко добавить сюда остальные слова до 300, просто копируя формат { word: "...", question: "..." }
+    
+    const wordsEasy = [
+        { word: "кора", question: "Что защищает ствол дерева снаружи?" },
+        { word: "кот", question: "Пушистый, усатый, молоко лакает, мышей ловит." },
+        { word: "дом", question: "Стоит коробка, в ней живут люди." },
+        { word: "лес", question: "Много деревьев, где водятся волки и зайцы." },
+        { word: "сад", question: "Там растут яблоки и груши, за ним ухаживает садовник." },
+        { word: "мир", question: "То, что противоположно войне." },
+        { word: "сон", question: "Что приходит к нам ночью, когда мы закрываем глаза?" },
+        { word: "чай", question: "Горячий напиток, который заваривают в кружке." },
+        { word: "нос", question: "Что находится посередине лица и чувствует запахи?" },
+        { word: "лоб", question: "Верхняя часть лица над глазами." },
+        { word: "дуб", question: "Могучее дерево, на котором растут желуди." },
+        { word: "лук", question: "Овощ, от которого плачут, когда его режут." },
+        { word: "мед", question: "Сладкий продукт, который делают пчелы." },
+        { word: "рак", question: "Речное животное с клешнями, которое пятится назад." },
+        { word: "рис", question: "Белая крупа, из которой варят плов." },
+        { word: "сыр", question: "Продукт из молока, в котором могут быть дырки." },
+        { word: "сок", question: "Напиток, который выжимают из фруктов." },
+        { word: "суп", question: "Первое блюдо, которое едят ложкой." },
+        { word: "шар", question: "Идеально круглая фигура, похожая на мяч." },
+        { word: "ключ", question: "Чем открывают дверной замок?" }
+    ];
+
+    const wordsMedium = [
+        { word: "книга", question: "Источник знаний, состоящий из страниц в переплете." },
+        { word: "город", question: "Крупный населенный пункт с высокими домами и дорогами." },
+        { word: "дерево", question: "Растение с твердым стволом, ветками и листьями." },
+        { word: "яблоко", question: "Фрукт, который упал на голову Ньютону." },
+        { word: "банан", question: "Желтый тропический фрукт, который любят обезьяны." },
+        { word: "лимон", question: "Самый кислый желтый цитрусовый фрукт." },
+        { word: "арбуз", question: "Большая ягода, зеленая снаружи и красная внутри." },
+        { word: "виноград", question: "Гроздь ягод, из которых делают вино." },
+        { word: "зеркало", question: "Предмет, в котором вы видите свое отражение." },
+        { word: "часы", question: "Прибор, который показывает время." },
+        { word: "облако", question: "Белое и пушистое, плывет по небу." },
+        { word: "радуга", question: "Разноцветная дуга на небе после дождя." },
+        { word: "гроза", question: "Явление природы с громом и молнией." },
+        { word: "лампа", question: "Прибор, который освещает комнату." },
+        { word: "подушка", question: "Мягкая вещь, на которую кладут голову во время сна." },
+        { word: "одеяло", question: "То, чем укрываются, чтобы согреться ночью." },
+        { word: "тарелка", question: "Посуда, из которой едят суп или второе." },
+        { word: "ложка", question: "Столовый прибор для супа." },
+        { word: "вилка", question: "Столовый прибор с зубцами для мяса или макарон." },
+        { word: "стакан", question: "Посуда для воды без ручки." }
+    ];
+
+    const wordsHard = [
+        { word: "библиотека", question: "Учреждение, где хранится множество книг для общего пользования." },
+        { word: "программирование", question: "Процесс написания кода для компьютера." },
+        { word: "электричество", question: "Физическое явление, благодаря которому работают лампочки и розетки." },
+        { word: "космонавтика", question: "Наука и практика полетов в космос." },
+        { word: "архитектура", question: "Искусство проектирования и строительства зданий." },
+        { word: "философия", question: "Наука о самых общих законах развития природы и общества." },
+        { word: "астрономия", question: "Наука о звездах, планетах и Вселенной." },
+        { word: "биология", question: "Наука о живой природе." },
+        { word: "математика", question: "Царица наук, изучающая числа и величины." },
+        { word: "география", question: "Наука, изучающая поверхность Земли, страны и океаны." },
+        { word: "гравитация", question: "Сила, которая притягивает все предметы к земле." },
+        { word: "атмосфера", question: "Газовая оболочка, окружающая планету Земля." },
+        { word: "телескоп", question: "Прибор для наблюдения за далекими звездами." },
+        { word: "микроскоп", question: "Прибор для изучения мельчайших организмов." },
+        { word: "термометр", question: "Прибор для измерения температуры тела или воздуха." },
+        { word: "барометр", question: "Прибор для измерения атмосферного давления." },
+        { word: "энциклопедия", question: "Книга, содержащая знания по всем отраслям." },
+        { word: "изобретатель", question: "Человек, который придумывает и создает новые устройства." },
+        { word: "путешествие", question: "Поездка в далекие страны и города." },
+        { word: "воображение", question: "Способность человека создавать образы в уме." }
+    ];
+
+    // Состояние игры
+    let currentLevel = 1;
+    let attemptsLeft = 5;
+    let currentWord = "";
+    let currentDifficulty = "Легкая";
+    let gameActive = false;
+    let revealedIndices = [];
+
+    // Элементы DOM
+    const questionText = document.getElementById('questionText');
+    const statusText = document.getElementById('statusText');
+    const gameArea = document.getElementById('gameArea');
+    const wordInput = document.getElementById('wordInput');
+    const guessBtn = document.getElementById('guessBtn');
+    const hintBtn = document.getElementById('hintBtn');
+    const messageEl = document.getElementById('message');
+    const levelEl = document.getElementById('level');
+    const difficultyEl = document.getElementById('difficulty');
+    const wordMask = document.getElementById('wordMask');
+
+    // Старт игры
+    function startGame() {
+        gameArea.style.display = "block";
+        gameActive = true;
+        loadLevel();
+    }
+
+    // Загрузка уровня
+    function loadLevel() {
+        levelEl.innerText = currentLevel;
+        attemptsLeft = 5;
+        revealedIndices = []; 
+        messageEl.innerText = "";
+        wordInput.value = "";
+        
+        wordInput.disabled = false;
+        guessBtn.disabled = false;
+        hintBtn.disabled = false;
+        guessBtn.innerText = "Ответить";
+        guessBtn.onclick = checkGuess;
+        
+        wordInput.focus();
+        
+        let pool;
+        if (currentLevel <= 3) {
+            currentDifficulty = "Легкая";
+            pool = wordsEasy;
+        } else if (currentLevel <= 6) {
+            currentDifficulty = "Средняя";
+            pool = wordsMedium;
+        } else {
+            currentDifficulty = "Сложная";
+            pool = wordsHard;
+        }
+        
+        difficultyEl.innerText = currentDifficulty;
+        
+        // Выбираем случайный объект (вопрос + ответ)
+        const item = pool[Math.floor(Math.random() * pool.length)];
+        currentWord = item.word.toLowerCase();
+        
+        // Выводим вопрос на экран!
+        questionText.innerText = item.question;
+        
+        statusText.innerText = `Осталось попыток: ${attemptsLeft}`;
+        updateMask();
+        
+        messageEl.innerText = `Подсказка: в ответе ${currentWord.length} букв(ы)`;
+        messageEl.className = "hint";
+    }
+
+    function updateMask() {
+        const mask = currentWord.split('').map((char, index) => {
+            return revealedIndices.includes(index) ? char : '_';
+        }).join(' ');
+        wordMask.innerText = mask;
+    }
+
+    function useHint() {
+        if (!gameActive) return;
+        if (attemptsLeft <= 1) {
+            messageEl.innerText = "Нельзя использовать подсказку, когда осталась 1 попытка!";
+            messageEl.className = "";
+            return;
+        }
+
+        const unrevealed = [];
+        for (let i = 0; i < currentWord.length; i++) {
+            if (!revealedIndices.includes(i)) unrevealed.push(i);
+        }
+
+        if (unrevealed.length === 0) {
+            messageEl.innerText = "Все буквы уже открыты!";
+            return;
+        }
+
+        const randomIndex = unrevealed[Math.floor(Math.random() * unrevealed.length)];
+        revealedIndices.push(randomIndex);
+        
+        attemptsLeft--; 
+        updateMask(); 
+        statusText.innerText = `Осталось попыток: ${attemptsLeft}`;
+        
+        messageEl.innerText = `Открыта буква «${currentWord[randomIndex].toUpperCase()}»!`;
+        messageEl.className = "success";
+        
+        if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+    }
+
+    function checkGuess() {
+        if (!gameActive) return;
+        
+        let guess = wordInput.value.trim().toLowerCase();
+        if (!guess) return;
+
+        if (guess === currentWord) {
+            statusText.innerText = "Верно! 🎉";
+            messageEl.innerText = `Правильный ответ: ${currentWord.toUpperCase()}`;
+            messageEl.className = "success";
+            
+            revealedIndices = currentWord.split('').map((_, i) => i);
+            updateMask();
+            
+            wordInput.disabled = true;
+            guessBtn.disabled = true;
+            hintBtn.disabled = true;
+            
+            if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            
+            setTimeout(() => {
+                currentLevel++;
+                loadLevel();
+            }, 2000);
+            
+        } else {
+            attemptsLeft--;
+            if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+            
+            if (attemptsLeft <= 0) {
+                statusText.innerText = "Игра окончена!";
+                messageEl.innerText = `Вы не угадали. Ответ был: ${currentWord.toUpperCase()}`;
+                messageEl.className = "";
+                messageEl.style.color = "#ff4d4d";
+                
+                revealedIndices = currentWord.split('').map((_, i) => i);
+                updateMask();
+                
+                wordInput.disabled = true;
+                hintBtn.disabled = true;
+                
+                guessBtn.innerText = "Начать заново";
+                guessBtn.disabled = false;
+                guessBtn.onclick = () => {
+                    currentLevel = 1;
+                    startGame();
+                };
+                
+            } else {
+                statusText.innerText = `Осталось попыток: ${attemptsLeft}`;
+                messageEl.innerText = "Неверный ответ, попробуйте еще раз!";
+                messageEl.className = "hint";
+                wordInput.value = "";
+                wordInput.focus();
+            }
+        }
+    }
+
+    guessBtn.addEventListener('click', checkGuess);
+    hintBtn.addEventListener('click', useHint);
+    
+    wordInput.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') checkGuess();
+    });
+
+    window.onload = () => {
+        setTimeout(startGame, 300); 
+    };
+
+</script>
+</body>
+  </html>
