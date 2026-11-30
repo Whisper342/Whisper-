@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра Шепот</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color, #17212b);
+            color: var(--tg-theme-text-color, #ffffff);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: var(--tg-theme-secondary-bg-color, #232e3c);
+            padding: 30px 20px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 350px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        h2 { margin-top: 0; color: #3390ec; }
+        input {
+            width: 80%;
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 8px;
+            border: 1px solid #3390ec;
+            background-color: var(--tg-theme-bg-color, #17212b);
+            color: white;
+            font-size: 16px;
+            text-align: center;
+        }
+        button {
+            background-color: #3390ec;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+        }
+        button:active { opacity: 0.8; }
+        .message { margin-top: 15px; font-weight: bold; min-height: 24px;}
+        .win { color: #4cd964; }
+        .lose { color: #ff3b30; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Игра «Шепот»</h2>
+        <p id="hint">Подсказка: Животное, которое говорит "Мяу"</p>
+        <p>Осталось попыток: <span id="attempts">5</span></p>
+        
+        <input type="text" id="guessInput" placeholder="Введите слово...">
+        <button onclick="checkGuess()">Угадать</button>
+        <p id="message" class="message"></p>
+    </div>
+
+    <script>
+        // Настройка игры
+        const secretWord = "кошка";
+        let attempts = 5;
+        
+        // Если открыто в Telegram, разворачиваем на весь экран
+        if (window.Telegram && window.Telegram.WebApp) {
+            window.Telegram.WebApp.expand();
+            window.Telegram.WebApp.setHeaderColor('#17212b');
+        }
+
+        function checkGuess() {
+            const input = document.getElementById('guessInput');
+            const guess = input.value.toLowerCase().trim();
+            const messageEl = document.getElementById('message');
+            const attemptsEl = document.getElementById('attempts');
+
+            if (!guess) return;
+
+            if (guess === secretWord) {
+                messageEl.textContent = "🎉 Поздравляю! Ты угадал слово!";
+                messageEl.className = "message win";
+                input.disabled = true;
+                return;
+            }
+
+            attempts--;
+            attemptsEl.textContent = attempts;
+            input.value = ''; // Очищаем поле
+
+            if (attempts > 0) {
+                messageEl.textContent = "❌ Не угадал! Попробуй еще раз.";
+                messageEl.className = "message";
+            } else {
+                messageEl.textContent = `😢 Попытки закончились. Это было слово: ${secretWord}`;
+                messageEl.className = "message lose";
+                input.disabled = true;
+            }
+        }
+    </script>
+</body>
+</html>
